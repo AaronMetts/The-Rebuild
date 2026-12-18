@@ -17,6 +17,8 @@
     done: {},
     confirmReset: false,
     saveError: false,
+    legacy: null,
+    showEarlier: false,
   };
 
   function esc(value) {
@@ -57,6 +59,61 @@
     }
   }
 
+  // Read-only view of checks saved by the earlier plan (Dec 7 to Feb 28). Never written.
+  const LEGACY = {
+    start: "2026-12-07",
+    sessions: [
+      { id: "r1", label: "Resistance 1: Hamstrings, glutes, calves" },
+      { id: "r2", label: "Resistance 2: Push" },
+      { id: "r3", label: "Resistance 3: Pull" },
+      { id: "r4", label: "Resistance 4: Quads, calves" },
+      { id: "c1", label: "Cardio 1: HIIT & rehab" },
+      { id: "c2", label: "Cardio 2: Zone 2, 30 min" },
+      { id: "c3", label: "Cardio 3: Zone 2, 30 min" },
+      { id: "c4", label: "Cardio 4: Zone 2, 30 min" },
+    ],
+  };
+
+  function loadLegacy() {
+    let raw;
+    try {
+      raw = localStorage.getItem(Rebuild.LEGACY_STORAGE_KEY);
+    } catch (error) {
+      return null;
+    }
+    if (!raw) return null;
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (error) {
+      return null;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const weeks = [];
+    for (let week = 1; week <= 12; week++) {
+      const done = LEGACY.sessions.filter((s) => parsed[week + ":" + s.id] === true);
+      if (done.length) weeks.push({ week, start: Rebuild.addDays(LEGACY.start, (week - 1) * 7), done });
+    }
+    return weeks.length ? weeks : null;
+  }
+
+  function legacyBlock() {
+    if (!state.legacy) return "";
+    const weeks = state.legacy.map((item) =>
+      '<li><span class="earlier-week">Week ' + item.week + ' (' + esc(Rebuild.formatRange(item.start, Rebuild.addDays(item.start, 6))) + ')</span>' +
+        '<span class="earlier-list">' + item.done.map((s) => esc(s.label)).join("; ") + "</span></li>"
+    ).join("");
+    return (
+      '<section class="earlier" aria-labelledby="earlier-title">' +
+        '<button type="button" class="text-btn earlier-toggle" id="earlier-title" data-action="toggle-earlier" aria-expanded="' +
+          (state.showEarlier ? "true" : "false") + '">' +
+          (state.showEarlier ? "Hide" : "Show") + " checks from the earlier plan</button>" +
+        (state.showEarlier ? '<ul class="earlier-list-wrap">' + weeks + "</ul>" : "") +
+        '<p class="fine earlier-note">Saved on this phone from the Dec 7 plan. Kept for reference and not counted in the new plan.</p>' +
+      "</section>"
+    );
+  }
+
   function groupDone(weekNumber, group) {
     return group.sessions.filter((session) => state.done[weekNumber + ":" + session.id] === true).length;
   }
@@ -66,7 +123,7 @@
   }
 
   function sessionCount() {
-    return Rebuild.GROUPS.reduce((total, group) => total + group.sessions.length, 0);
+    return Rebuild.SESSION_COUNT;
   }
 
   function refreshClock() {
@@ -98,9 +155,9 @@
     const isCurrent = state.week === currentIndex;
     const showNow = isCurrent && phase === "during";
     const phaseNote = isCurrent && phase === "before"
-      ? "Starts December 7."
+      ? "Starts December 21."
       : isCurrent && phase === "after"
-        ? "Ended February 28."
+        ? "Ended March 14."
         : "";
     const total = sessionCount();
     const complete = weekDone(week.number) === total;
@@ -136,12 +193,19 @@
       '<label class="jump"><span class="jump-label">Jump to week</span>' +
         '<select id="week-jump">' + options + "</select></label>" +
       (week.note ? '<p class="milestone" id="milestone">' + esc(week.note.text) + "</p>" : "") +
+      '<section class="plan-notes" aria-labelledby="plan-title">' +
+        '<h2 id="plan-title" class="label">Simple plan: 6 sessions a week</h2>' +
+        '<p>3 resistance sessions, in order: push, then legs, then pull. Then 2 Zone 2 sessions of 30 to 40 minutes and 1 high-intensity session of 20 minutes. Do them on whatever days fit your week.</p>' +
+        '<p class="plan-rule">Rule: after 12 weeks of this plan without missing any workouts, additional training gets added.</p>' +
+        '<p class="plan-limits">Training limits: no deep squats or heavy hip hinges (left hip). Protect your L5-S1 disc. Keep squats shallow and pain-free, and use supported or seated presses.</p>' +
+      "</section>" +
       '<div class="groups">' + groups + "</div>" +
       resetBlock(week.number) +
       '<section class="overview" aria-labelledby="overview-title">' +
         '<h2 id="overview-title" class="label">All weeks</h2>' +
         '<div class="week-grid">' + cells + "</div>" +
       "</section>" +
+      legacyBlock() +
       (state.saveError
         ? '<p class="fine warn" id="save-error" role="alert">This browser blocked saving. Checks will disappear when you leave.</p>'
         : '<p class="fine">Checks stay on this phone.</p>')
@@ -152,9 +216,7 @@
     const done = groupDone(weekNumber, group);
     const full = done === group.sessions.length;
     const items = group.sessions.map((session) => sessionButton(weekNumber, session, showNow)).join("");
-    const sunday = group.id === "cardio"
-      ? '<p class="sunday">Sunday off. Walk, play, recover.</p>'
-      : "";
+    const hint = group.hint ? '<p class="group-hint">' + esc(group.hint) + "</p>" : "";
     return (
       '<section class="group" aria-labelledby="heading-' + group.id + '">' +
         '<div class="group-head">' +
@@ -162,8 +224,8 @@
           '<p class="count' + (full ? " is-full" : "") + '" id="count-' + group.id + '">' +
             done + " of " + group.sessions.length + "</p>" +
         "</div>" +
+        hint +
         '<ul class="sessions">' + items + "</ul>" +
-        sunday +
       "</section>"
     );
   }
@@ -206,14 +268,14 @@
         (now ? ' aria-current="date"' : "") + ' aria-label="' + esc(label) + '">' +
         '<span class="wnum">' + week.number + "</span>" +
         '<span class="wbar" aria-hidden="true"><span style="width:' + width + '%"></span></span>' +
-        '<span class="wmeta">' + count + " of 8</span>" +
+        '<span class="wmeta">' + count + " of " + sessionCount() + "</span>" +
         (flags ? '<span class="wflags">' + flags + "</span>" : "") +
       "</button>"
     );
   }
 
   function cellLabel(week, count, now, open) {
-    const parts = ["Week " + week.number + ", " + week.range, count + " of 8 sessions"];
+    const parts = ["Week " + week.number + ", " + week.range, count + " of " + sessionCount() + " sessions"];
     if (week.note) parts.push(week.note.text);
     if (now) parts.push("Current week");
     if (open) parts.push("Open");
@@ -226,7 +288,7 @@
     }
     return (
       '<div class="reset-panel" role="group" aria-labelledby="reset-question">' +
-        '<p id="reset-question">Reset Week ' + weekNumber + "? This clears all 8 checks for this week.</p>" +
+        '<p id="reset-question">Reset Week ' + weekNumber + "? This clears all " + sessionCount() + " checks for this week.</p>" +
         '<div class="reset-actions">' +
           '<button type="button" id="reset-cancel" data-action="cancel-reset">Cancel</button>' +
           '<button type="button" id="reset-confirm" class="danger" data-action="confirm-reset">Reset week</button>' +
@@ -243,7 +305,7 @@
   }
 
   function toggle(id) {
-    if (!/^(?:r[1-4]|c[1-4])$/.test(id)) return;
+    if (!/^(?:r[1-3]|c[1-3])$/.test(id)) return;
     const key = state.week + 1 + ":" + id;
     if (state.done[key]) delete state.done[key];
     else state.done[key] = true;
@@ -272,6 +334,10 @@
     else if (action === "today") openWeek(Rebuild.weekIndexFor(state.today));
     else if (action === "go") openWeek(Number(target.getAttribute("data-week")));
     else if (action === "toggle") toggle(target.getAttribute("data-id"));
+    else if (action === "toggle-earlier") {
+      state.showEarlier = !state.showEarlier;
+      render({ focus: "#earlier-title" });
+    }
     else if (action === "arm-reset") {
       state.confirmReset = true;
       render({ focus: "#reset-cancel" });
@@ -306,6 +372,7 @@
     refreshClock();
     state.week = Rebuild.weekIndexFor(state.today);
     state.done = loadDone();
+    state.legacy = loadLegacy();
     app.addEventListener("click", onClick);
     app.addEventListener("change", onChange);
     document.addEventListener("keydown", onKeydown);
