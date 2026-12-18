@@ -1,38 +1,42 @@
 globalThis.Rebuild = (function () {
-  const PROGRAM_START = "2026-12-07";
-  const PROGRAM_END = "2027-02-28";
+  const PROGRAM_START = "2026-12-21";
+  const PROGRAM_END = "2027-03-14";
   const WEEK_COUNT = 12;
-  const STORAGE_KEY = "the-rebuild-checks-v1";
+  const STORAGE_KEY = "the-rebuild-checks-v2";
+  const LEGACY_STORAGE_KEY = "the-rebuild-checks-v1";
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   const NOTES = {
-    4: { short: "Birthday", text: "48th birthday on December 28." },
-    6: { short: "Labs", text: "Labs on January 15." },
-    12: { short: "Finish", text: "Finish line." },
+    2: { short: "Birthday", text: "48th birthday on December 28." },
+    4: { short: "Labs", text: "Labs on January 15." },
+    12: { short: "Finish", text: "Finish line. After 12 weeks with no missed workouts, additional training gets added." },
   };
 
+  // Sessions are grouped by type and done in order, on whatever days fit the week.
   const GROUPS = [
     {
       id: "resistance",
       title: "Resistance training",
+      hint: "Do these in order: push, then legs, then pull.",
       sessions: [
-        { id: "r1", name: "Resistance 1", detail: "Hamstrings, glutes, calves", when: "Monday", weekday: 1 },
-        { id: "r2", name: "Resistance 2", detail: "Push", when: "Tuesday a.m.", weekday: 2 },
-        { id: "r3", name: "Resistance 3", detail: "Pull", when: "Friday a.m.", weekday: 5 },
-        { id: "r4", name: "Resistance 4", detail: "Quads, calves", when: "Saturday", weekday: 6 },
+        { id: "r1", name: "Resistance 1", detail: "Push", when: "1st", weekday: null },
+        { id: "r2", name: "Resistance 2", detail: "Legs", when: "2nd", weekday: null },
+        { id: "r3", name: "Resistance 3", detail: "Pull", when: "3rd", weekday: null },
       ],
     },
     {
       id: "cardio",
       title: "Cardio",
+      hint: "Any days that fit your week.",
       sessions: [
-        { id: "c1", name: "Cardio 1", detail: "HIIT & rehab", when: "Wednesday", weekday: 3 },
-        { id: "c2", name: "Cardio 2", detail: "Zone 2, 30 min", when: "Tuesday", weekday: 2 },
-        { id: "c3", name: "Cardio 3", detail: "Zone 2, 30 min", when: "Thursday", weekday: 4 },
-        { id: "c4", name: "Cardio 4", detail: "Zone 2, 30 min", when: "Any day", weekday: null },
+        { id: "c1", name: "Cardio 1", detail: "Zone 2, 30 to 40 min", when: "Any day", weekday: null },
+        { id: "c2", name: "Cardio 2", detail: "Zone 2, 30 to 40 min", when: "Any day", weekday: null },
+        { id: "c3", name: "Cardio 3", detail: "High-intensity, 20 min", when: "Any day", weekday: null },
       ],
     },
   ];
+
+  const SESSION_COUNT = GROUPS.reduce((total, group) => total + group.sessions.length, 0);
 
   function utc(ymd) {
     const [year, month, day] = ymd.split("-").map(Number);
@@ -114,7 +118,7 @@ globalThis.Rebuild = (function () {
   }
 
   function isSessionKey(key) {
-    return /^(?:[1-9]|1[0-2]):(?:r[1-4]|c[1-4])$/.test(key);
+    return /^(?:[1-9]|1[0-2]):(?:r[1-3]|c[1-3])$/.test(key);
   }
 
   function sanitizeDone(parsed) {
@@ -131,6 +135,8 @@ globalThis.Rebuild = (function () {
     PROGRAM_END,
     WEEK_COUNT,
     STORAGE_KEY,
+    LEGACY_STORAGE_KEY,
+    SESSION_COUNT,
     GROUPS,
     NOTES,
     WEEKS,
