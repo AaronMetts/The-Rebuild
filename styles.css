@@ -75,7 +75,68 @@ button:disabled { cursor: default; }
 }
 
 .site-header {
-  padding-bottom: 16px;
+  padding-bottom: 12px;
+}
+
+.view-tabs {
+  position: sticky;
+  top: env(safe-area-inset-top);
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 8px 0 10px;
+  background: var(--bg);
+}
+
+.view-tab {
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 0.95rem;
+  font-weight: 700;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.view-tab[aria-selected="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.day-progress {
+  margin: 10px 0 0;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.day-bar span {
+  display: block;
+  height: 100%;
+  background: var(--done);
+}
+
+.meals-group {
+  margin-top: 18px;
+}
+
+.session.meal {
+  min-height: 72px;
 }
 
 .brand {
@@ -136,7 +197,7 @@ h1 {
 
 .picker-block {
   position: sticky;
-  top: env(safe-area-inset-top);
+  top: calc(env(safe-area-inset-top) + 66px);
   z-index: 2;
   margin-top: 6px;
   padding: 14px 0 12px;
@@ -397,7 +458,7 @@ select {
 .plan-notes {
   display: grid;
   gap: 8px;
-  margin-top: 18px;
+  margin-top: 22px;
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -578,7 +639,8 @@ select {
 @media (hover: hover) {
   .session:hover,
   .week-cell:hover,
-  .step:hover:not(:disabled) {
+  .step:hover:not(:disabled),
+  .view-tab:hover {
     border-color: var(--ink);
   }
 }
@@ -590,7 +652,8 @@ select {
 
   .session:active,
   .week-cell:active,
-  .step:active:not(:disabled) {
+  .step:active:not(:disabled),
+  .view-tab:active {
     transform: scale(0.985);
   }
 }
@@ -601,7 +664,16 @@ select {
   .step,
   select,
   .ghost,
-  .reset-panel {
+  .reset-panel,
+  .view-tab {
     border-width: 2px;
   }
+}
+
+@media (max-width: 420px) {
+  h1 { font-size: 1.72rem; }
+
+  .program-dates { margin-top: 8px; }
+
+  .view-tab { font-size: 0.9rem; }
 }

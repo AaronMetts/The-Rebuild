@@ -4,7 +4,21 @@ globalThis.Rebuild = (function () {
   const WEEK_COUNT = 12;
   const STORAGE_KEY = "the-rebuild-checks-v2";
   const LEGACY_STORAGE_KEY = "the-rebuild-checks-v1";
+  const MEAL_STORAGE_KEY = "the-rebuild-meals-v1";
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  const MEALS = [
+    { id: "m1", name: "Meal 1", detail: "Eggs, spinach, 1 slice Ezekiel bread" },
+    { id: "m2", name: "Meal 2", detail: "Protein shake, blueberries, almonds" },
+    { id: "m3", name: "Meal 3", detail: "Chicken and avocado" },
+    { id: "m4", name: "Meal 4", detail: "Protein shake, apple or kiwi, healthy fat (almonds, pistachios, or olive oil)" },
+    { id: "m5", name: "Meal 5", detail: "Salmon and broccoli (swap for grass-fed beef 1–2x/week)" },
+    { id: "m6", name: "Meal 6", detail: "Protein shake (light on added fat)", when: "Only if hungry" },
+    { id: "water", name: "Water", detail: "Plenty throughout the day" },
+  ];
+
+  const MEAL_COUNT = MEALS.length;
 
   const NOTES = {
     2: { short: "Birthday", text: "48th birthday on December 28." },
@@ -121,6 +135,26 @@ globalThis.Rebuild = (function () {
     return /^(?:[1-9]|1[0-2]):(?:r[1-3]|c[1-3])$/.test(key);
   }
 
+  function isYMD(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  }
+
+  function isMealId(id) {
+    return MEALS.some((meal) => meal.id === id);
+  }
+
+  function weekdayFor(ymd) {
+    return new Date(utc(ymd)).getUTCDay();
+  }
+
+  function formatDay(ymd) {
+    const [year, month, day] = ymd.split("-").map(Number);
+    return WEEKDAYS[weekdayFor(ymd)] + ", " + MONTHS[month - 1] + " " + day + ", " + year;
+  }
+
   function sanitizeDone(parsed) {
     const done = {};
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return done;
@@ -130,23 +164,45 @@ globalThis.Rebuild = (function () {
     return done;
   }
 
+  function sanitizeMeals(parsed) {
+    const meals = {};
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return meals;
+    for (const [day, checks] of Object.entries(parsed)) {
+      if (!isYMD(day) || !checks || typeof checks !== "object" || Array.isArray(checks)) continue;
+      const dayChecks = {};
+      for (const meal of MEALS) {
+        if (checks[meal.id] === true) dayChecks[meal.id] = true;
+      }
+      if (Object.keys(dayChecks).length) meals[day] = dayChecks;
+    }
+    return meals;
+  }
+
   return {
     PROGRAM_START,
     PROGRAM_END,
     WEEK_COUNT,
     STORAGE_KEY,
     LEGACY_STORAGE_KEY,
+    MEAL_STORAGE_KEY,
     SESSION_COUNT,
+    MEAL_COUNT,
     GROUPS,
+    MEALS,
     NOTES,
     WEEKS,
     addDays,
     formatRange,
+    formatDay,
     weekIndexFor,
     phase,
     todayYMD,
     chicagoWeekday,
+    weekdayFor,
     isSessionKey,
+    isYMD,
+    isMealId,
     sanitizeDone,
+    sanitizeMeals,
   };
 })();
