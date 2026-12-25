@@ -37,7 +37,10 @@
 
 * { box-sizing: border-box; }
 
-html { background: var(--bg); }
+html {
+  background: var(--bg);
+  scroll-padding-top: calc(env(safe-area-inset-top) + 70px);
+}
 
 body {
   margin: 0;
@@ -196,9 +199,6 @@ h1 {
 }
 
 .picker-block {
-  position: sticky;
-  top: calc(env(safe-area-inset-top) + 66px);
-  z-index: 2;
   margin-top: 6px;
   padding: 14px 0 12px;
   background: var(--bg);
