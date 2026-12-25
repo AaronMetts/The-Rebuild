@@ -2,7 +2,7 @@
   "id": "./",
   "name": "The 12-Week Rebuild",
   "short_name": "Rebuild",
-  "description": "Aaron's 12-week workout tracker.",
+  "description": "Aaron's 12-week rebuild tracker for daily meals and weekly workouts.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
